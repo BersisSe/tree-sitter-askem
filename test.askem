@@ -1,0 +1,60 @@
+# sample askem program exercising every construct
+
+uses collections.list
+package myapp
+
+export struct Point {
+    x: i32,
+    y: i32
+}
+
+enum Shape {
+    Circle(f32),
+    Square(f32),
+    Point
+}
+
+export const PI = 3.14159
+set counter = 0
+
+fn distance(a: Point, b: Point) -> f32 {
+    set dx = a.x - b.x
+    const dy = a.y - b.y
+    return sqrt(dx * dx + dy * dy)
+}
+
+fn classify(n: i32) -> dynStr {
+    if n < 0 {
+        return "negative"
+    } else if n == 0 {
+        return "zero"
+    } else {
+        return "positive"
+    }
+}
+
+fn main() {
+    once {
+        println("starting up")
+    }
+
+    while counter < 10 {
+        counter += 1
+        if counter % 2 == 0 {
+            continue
+        }
+        print(counter)
+    }
+
+    loop {
+        break
+    }
+
+    set values = build(1, 2, 3)
+    push(values, 4)
+    set n = len(values)
+    set ok = true and !false or nil == nil
+
+    list.push(values, 5)
+    println(format("count: {}", n))
+}

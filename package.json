@@ -1,0 +1,23 @@
+{
+  "name": "tree-sitter-askem",
+  "version": "0.1.0",
+  "description": "Tree-sitter grammar for the Askem language",
+  "license": "MIT",
+  "main": "bindings/node",
+  "types": "bindings/node",
+  "keywords": [
+    "parser",
+    "lexer",
+    "askem"
+  ],
+  "scripts": {
+    "test": "tree-sitter test",
+    "generate": "tree-sitter generate"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "^0.24.7"
+  },
+  "allowScripts": {
+    "tree-sitter-cli@0.24.7": true
+  }
+}
