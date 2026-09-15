@@ -68,15 +68,8 @@
 (string_literal) @string
 (escape_sequence) @string.escape
 
-; --- Array / Map Literals ------------------------------------------------
-(array_literal) @literal
-(map_literal) @literal
-
-; --- Index / Range Access ------------------------------------------------
-(index_expression
-  object: _ @variable)
-(index_expression
-  index: _ @number)
+; --- Map Literals ----------------------------------------------------------
+(map_literal key: (identifier) @property)
 
 ; --- Operators ---------------------------------------------------------------
 [
@@ -110,7 +103,7 @@
 "->" @operator
 
 ; --- Punctuation --------------------------------------------------------------
-[ "(" ")" "{" "}" ] @punctuation.bracket
+[ "(" ")" "{" "}" "[" "]" ] @punctuation.bracket
 [ "," "." ":" ] @punctuation.delimiter
 
 ; --- Identifier resolution -------------------------------------------------

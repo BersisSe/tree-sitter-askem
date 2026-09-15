@@ -125,7 +125,8 @@ module.exports = grammar({
         field("kind", choice("set", "const")),
         field("name", $.identifier),
         optional(seq(":", field("type", $._type))),
-        optional(seq("=", field("value", $._expression)))
+        optional(seq("=", field("value", $._expression))),
+        optional(";")
       ),
 
     // ---------------------------------------------------------------
@@ -144,7 +145,10 @@ module.exports = grammar({
     parameter_list: ($) => seq("(", sep(",", $.parameter), optional(","), ")"),
 
     parameter: ($) =>
-      seq(field("name", $.identifier), ":", field("type", $._type)),
+      seq(
+        field("name", $.identifier),
+        optional(seq(":", field("type", $._type)))
+      ),
 
     // ---------------------------------------------------------------
     // Types
@@ -175,7 +179,7 @@ module.exports = grammar({
         $.block
       ),
 
-    expression_statement: ($) => $._expression,
+    expression_statement: ($) => seq($._expression, optional(";")),
 
     assignment_statement: ($) =>
       prec.right(
@@ -186,7 +190,8 @@ module.exports = grammar({
             "operator",
             choice("=", "+=", "-=", "*=", "/=", "%=")
           ),
-          field("right", $._expression)
+          field("right", $._expression),
+          optional(";")
         )
       ),
 
@@ -221,14 +226,14 @@ module.exports = grammar({
         field("body", $.block)
       ),
 
-    break_statement: (_) => "break",
+    break_statement: ($) => seq("break", optional(";")),
 
-    continue_statement: (_) => "continue",
+    continue_statement: ($) => seq("continue", optional(";")),
 
     return_statement: ($) =>
       prec.right(
         1,
-        seq("return", optional(field("value", $._expression)))
+        seq("return", optional(field("value", $._expression)), optional(";"))
       ),
 
     // ---------------------------------------------------------------
