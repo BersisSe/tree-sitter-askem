@@ -8,6 +8,10 @@
 ;   support.function.builtin     -> @function.builtin
 ;   variable.other.definition    -> @variable
 
+; Any identifier is a variable unless a later rule says otherwise: the last
+; matching rule wins.
+(identifier) @variable
+
 ; --- Comments ---------------------------------------------------------
 (comment) @comment
 
@@ -121,9 +125,6 @@
 ; matching pattern for a given node, so these run least-specific to
 ; most-specific and each later rule intentionally overrides earlier ones
 ; for the same identifier node.
-
-; 1. Default: any bare identifier used as a value is a variable reference.
-(identifier) @variable
 
 ; 2. A field access (a.b) is a property by default...
 (field_expression
