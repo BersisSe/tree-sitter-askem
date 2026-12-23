@@ -38,11 +38,12 @@
 [
   "if"
   "else"
-  "once"
   "while"
   "loop"
   "for"
   "return"
+  "inspect"
+  "is"
 ] @keyword.control
 
 (break_statement) @keyword.control
@@ -55,9 +56,6 @@
 (field_declaration type: (identifier) @type)
 (parameter type: (identifier) @type)
 (function_declaration return_type: (identifier) @type)
-
-; --- Function / call expressions -----------------------------------------
-(builtin_function) @function.builtin
 
 ; --- Literals --------------------------------------------------------------
 (integer_literal) @number
@@ -87,6 +85,18 @@
   "*="
   "/="
   "%="
+  "&="
+  "|="
+  "^="
+  "<<="
+  ">>="
+  "&"
+  "|"
+  "^"
+  "~"
+  "<<"
+  ">>"
+  "=>"
   ".."
   "..="
   "!"
@@ -129,3 +139,14 @@
 ; 4. A bare identifier being called directly (f(...)) is a function call.
 (call_expression
   function: (identifier) @function.call)
+
+; 5. An arm of `inspect` names an enum variant.
+(inspect_arm pattern: (identifier) @constructor)
+
+; 6. Functions the core, math and std namespaces provide.
+((call_expression
+  function: (identifier) @function.builtin)
+  (#any-of? @function.builtin
+    "as_int" "as_float" "as_bool" "type" "len" "to_str"
+    "sin" "cos" "tan" "sqrt" "pow" "abs" "min" "max" "floor" "ceil" "round"
+    "print" "println" "input" "read_file" "time" "sleep"))

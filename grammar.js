@@ -11,13 +11,13 @@
  *   - export? (struct|enum) Name { ... }
  *   - export? (set|const) Name = expr
  *   - fn name(params) -> type? { ... }
- *   - control keywords: if else once while loop for break continue return
- *   - primitive types: i32 f32 bool str array map any
- *   - builtin functions: as_int as_float as_bool type abs min max sqrt
- *     floor ceil len print println format build slice push pop sin cos
+ *   - control keywords: if else while loop for in inspect is break continue return
+ *   - primitive types: i32 u32 u8 u16 i8 i16 f32 bool str array map any
+ *   - statements anywhere, including the top level of a script
  *   - namespaced calls: foo.bar(...)
- *   - literals: int, float, true/false, nil, "strings" with \escapes
- *   - operators: and or == != <= >= += -= *= /= %= ! + - * / % < > = .. ..=
+ *   - literals: decimal, hex and binary ints, float, true/false, nil, "strings"
+ *   - operators: and or ! == != < > <= >= + - * / % & | ^ ~ << >> and the
+ *     compound forms; .. and ..= in `for`
  */
 
 /* eslint-disable arrow-parens */
@@ -26,15 +26,19 @@ const PREC = {
   ASSIGN: 1,
   OR: 2,
   AND: 3,
-  RANGE: 4,
-  EQUALITY: 5,
-  RELATIONAL: 6,
-  ADDITIVE: 7,
-  MULTIPLICATIVE: 8,
-  UNARY: 9,
-  CALL: 10,
-  FIELD: 11,
-  INDEX: 12,
+  EQUALITY: 4,
+  RELATIONAL: 5,
+  // Bitwise operators bind tighter than comparisons.
+  BIT_OR: 6,
+  BIT_XOR: 7,
+  BIT_AND: 8,
+  SHIFT: 9,
+  ADDITIVE: 10,
+  MULTIPLICATIVE: 11,
+  UNARY: 12,
+  CALL: 13,
+  FIELD: 14,
+  INDEX: 15,
 };
 
 module.exports = grammar({
@@ -58,8 +62,7 @@ module.exports = grammar({
         $.struct_declaration,
         $.enum_declaration,
         $.function_declaration,
-        $.const_declaration,
-        $.comment
+        $._statement
       ),
 
     // ---------------------------------------------------------------
@@ -70,12 +73,15 @@ module.exports = grammar({
     // ---------------------------------------------------------------
     // Directives: `uses foo.bar` / `package foo`
     // ---------------------------------------------------------------
+    // A `{` right after the path is the import list, not a block.
     uses_directive: ($) =>
-      seq(
-        "uses",
-        field("path", $.namespace_path),
-        optional(
-          seq("{", sep(",", $.identifier), optional(","), "}")
+      prec.right(
+        seq(
+          "uses",
+          field("path", $.namespace_path),
+          optional(
+            seq("{", sep(",", $.identifier), optional(","), "}")
+          )
         )
       ),
     package_directive: ($) => seq("package", field("path", $.namespace_path)),
@@ -156,7 +162,10 @@ module.exports = grammar({
     _type: ($) => choice($.primitive_type, $.identifier),
 
     primitive_type: (_) =>
-      choice("i32", "f32", "bool", "str", "array", "map", "any"),
+      choice(
+        "i32", "u32", "u8", "u16", "i8", "i16",
+        "f32", "bool", "str", "array", "map", "any"
+      ),
 
     // ---------------------------------------------------------------
     // Statements
@@ -168,7 +177,7 @@ module.exports = grammar({
         $.const_declaration,
         $.assignment_statement,
         $.if_statement,
-        $.once_statement,
+        $.inspect_statement,
         $.while_statement,
         $.loop_statement,
         $.for_statement,
@@ -188,7 +197,7 @@ module.exports = grammar({
           field("left", $._expression),
           field(
             "operator",
-            choice("=", "+=", "-=", "*=", "/=", "%=")
+            choice("=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=")
           ),
           field("right", $._expression),
           optional(";")
@@ -207,8 +216,19 @@ module.exports = grammar({
         )
       ),
 
-    once_statement: ($) =>
-      seq("once", field("body", $.block)),
+    inspect_statement: ($) =>
+      seq(
+        "inspect",
+        field("target", $._expression),
+        "{",
+        repeat(seq(choice($.inspect_arm, $.inspect_else), optional(","))),
+        "}"
+      ),
+
+    inspect_arm: ($) =>
+      seq("is", field("pattern", $.identifier), "=>", field("body", $.block)),
+
+    inspect_else: ($) => seq("else", "=>", field("body", $.block)),
 
     while_statement: ($) =>
       seq("while", field("condition", $._expression), field("body", $.block)),
@@ -256,16 +276,19 @@ module.exports = grammar({
     unary_expression: ($) =>
       prec(
         PREC.UNARY,
-        seq(field("operator", choice("!", "-", "+")), field("argument", $._expression))
+        seq(field("operator", choice("!", "-", "~")), field("argument", $._expression))
       ),
 
     binary_expression: ($) => {
       const table = [
         [PREC.OR, "or"],
         [PREC.AND, "and"],
-        [PREC.RANGE, choice("..", "..=")],
         [PREC.EQUALITY, choice("==", "!=")],
         [PREC.RELATIONAL, choice("<", ">", "<=", ">=")],
+        [PREC.BIT_OR, "|"],
+        [PREC.BIT_XOR, "^"],
+        [PREC.BIT_AND, "&"],
+        [PREC.SHIFT, choice("<<", ">>")],
         [PREC.ADDITIVE, choice("+", "-")],
         [PREC.MULTIPLICATIVE, choice("*", "/", "%")],
       ];
@@ -318,7 +341,7 @@ module.exports = grammar({
         seq(
           field(
             "function",
-            choice($.builtin_function, $.identifier, $.field_expression)
+            choice($.identifier, $.field_expression)
           ),
           field("arguments", $.argument_list)
         )
@@ -330,30 +353,6 @@ module.exports = grammar({
       choice(
         $._expression,
         seq(field("name", $.identifier), "=", field("value", $._expression))
-      ),
-
-    builtin_function: (_) =>
-      choice(
-        "as_int",
-        "as_float",
-        "as_bool",
-        "type",
-        "abs",
-        "min",
-        "max",
-        "sqrt",
-        "floor",
-        "ceil",
-        "len",
-        "print",
-        "println",
-        "format",
-        "build",
-        "slice",
-        "push",
-        "pop",
-        "sin",
-        "cos"
       ),
 
     // ---------------------------------------------------------------
@@ -371,7 +370,8 @@ module.exports = grammar({
       ),
 
     float_literal: (_) => /\d+\.\d+/,
-    integer_literal: (_) => /\d+/,
+    integer_literal: (_) =>
+      token(choice(/0[xX][0-9a-fA-F_]+/, /0[bB][01_]+/, /\d+/)),
     boolean_literal: (_) => choice("true", "false"),
     nil_literal: (_) => "nil",
 
